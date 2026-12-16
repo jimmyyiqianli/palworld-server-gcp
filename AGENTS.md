@@ -79,7 +79,7 @@ Outside Cloud Shell (own Linux/macOS) works only with bash, an authenticated `gc
 | Delete everything to stop all charges | `./palctl.sh destroy` — human runs it themselves (typed confirmation; backup bucket kept unless they choose to delete it) |
 
 ## Files
-- `config.env` — infra (bash syntax): PROJECT_ID (blank = current/only project), REGION, ZONE, VM_NAME, MACHINE_TYPE, DISK_SIZE_GB, BACKUP_RETENTION_DAYS, optional passwords, IMAGE.
+- `config.env` — infra (bash syntax): PROJECT_ID (blank = current/only project), REGION, ZONE, VM_NAME, MACHINE_TYPE, DISK_SIZE_GB, BACKUP_RETENTION_DAYS, optional passwords, BUDGET_MONTHLY (email budget alert; `auto` = TWD 1000 / USD 30, a number in the billing account's currency, or `off`), IMAGE.
 - `game.env` — game settings as Docker env-file. Variable names = the image's env vars (e.g. `EXP_RATE`, `DEATH_PENALTY`, `PAL_EGG_DEFAULT_HATCHING_TIME`, `BASE_CAMP_WORKER_MAX_NUM`); full list in the image README "Environment variables".
 - `deploy.sh` — billing check, APIs, network, static IP `palworld-ip`, firewall, bucket, service account, secrets, VM create or metadata update.
 - `palctl.sh` — day-2 operations (table above).
@@ -105,7 +105,7 @@ Outside Cloud Shell (own Linux/macOS) works only with bash, an authenticated `gc
 Script output and README are Traditional Chinese. Reply to the user in their language.
 
 ## Cost reference (asia-east1, e2-standard-4)
-VM ≈ US$0.16/h while running; 50 GB disk ≈ US$5/month; stopped VM pays only disk + static IP. Tell the user this before the first deploy. `destroy` removes all billable resources (bucket optional).
+VM ≈ US$0.16/h while running; 50 GB disk ≈ US$5/month; stopped VM pays only disk + static IP. Tell the user this before the first deploy. deploy.sh also creates a free monthly budget email alert (notification only, never stops the server). `destroy` removes all billable resources (bucket optional).
 
 ## Glossary (for explaining to beginners)
 VM = the rented cloud computer running the server. Cloud Shell = free browser terminal inside Google Cloud. Static IP = fixed address friends connect to. Bucket = cloud storage holding hourly backups.

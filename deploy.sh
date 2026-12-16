@@ -19,6 +19,7 @@ else
   echo "  - VM $VM_NAME（$MACHINE_TYPE）：開機中約 US\$0.16/小時，24 小時約 US\$4/天（e2-standard-4 參考價）"
   echo "  - ${DISK_SIZE_GB}GB 硬碟、固定 IP、備份 bucket：每月約 US\$5~8"
   echo "  不玩時可 ./palctl.sh stop 關機省錢；不要了用 ./palctl.sh destroy 全部刪除"
+  [ "${BUDGET_MONTHLY:-auto}" != "off" ] && echo "  會一併建立每月預算 email 警示（免費，不會自動停機）"
   echo
   echo "新世界會用以下 game.env 設定建立（要改請先 Ctrl+C，編輯 game.env 後再跑一次）："
   show_game_settings
@@ -79,6 +80,36 @@ gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
   --member "serviceAccount:$SA" --role roles/storage.objectAdmin --quiet >/dev/null
 gcloud projects add-iam-policy-binding "$PROJECT" \
   --member "serviceAccount:$SA" --role roles/logging.logWriter --condition=None --quiet >/dev/null
+
+# ---------- 4b. 預算警示（免費，只寄 email，不會停機） ----------
+if [ "${BUDGET_MONTHLY:-auto}" != "off" ]; then
+  c_info "預算警示"
+  BA="$(gcloud billing projects describe "$PROJECT" --format='value(billingAccountName)' 2>/dev/null | sed 's#^billingAccounts/##' || true)"
+  if [ -z "$BA" ]; then
+    c_warn "讀不到帳單帳戶，略過預算警示"
+  else
+    gcloud services enable billingbudgets.googleapis.com --quiet >/dev/null 2>&1 || true
+    CUR="$(gcloud billing accounts describe "$BA" --format='value(currencyCode)' 2>/dev/null || true)"
+    AMT="${BUDGET_MONTHLY:-auto}"
+    if [ "$AMT" = "auto" ]; then
+      case "$CUR" in TWD) AMT=1000 ;; USD) AMT=30 ;; *) AMT="" ;; esac
+    fi
+    BNAME="palworld-${PROJECT}"; BNAME="${BNAME:0:60}"
+    if grep -qxF "$BNAME" < <(gcloud billing budgets list --billing-account="$BA" --format='value(displayName)' 2>/dev/null); then
+      c_ok "預算警示已存在（$BNAME），要改金額請到主控台「帳單 → 預算與快訊」"
+    elif [ -z "$AMT" ]; then
+      c_warn "帳單幣別是 ${CUR:-未知}，無法自動決定金額；請在 config.env 填 BUDGET_MONTHLY 後再跑一次"
+    elif gcloud billing budgets create --billing-account="$BA" --display-name="$BNAME" \
+          --budget-amount="$AMT" --calendar-period=month --filter-projects="projects/$PROJECT" \
+          --credit-types-treatment=exclude-all-credits \
+          --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0 \
+          --threshold-rule=percent=1.0,basis=forecasted-spend --quiet >/dev/null; then
+      c_ok "已建立每月預算警示：${AMT} ${CUR}（50%、90%、100%、預測超支時寄 email）"
+    else
+      c_warn "預算警示建立失敗（可能沒有帳單帳戶權限），不影響伺服器部署；可到主控台「帳單 → 預算與快訊」手動建立"
+    fi
+  fi
+fi
 
 # ---------- 5. 密碼 ----------
 mkdir -p "$SECRETS_DIR"; chmod 700 "$SECRETS_DIR"
