@@ -8,6 +8,8 @@
 - `palctl.sh` 管理工具：查狀態、廣播、存檔、重開、開關機、匯出／匯入存檔（搬家用）
 - 只對外開遊戲埠 UDP 8211；SSH 走 Google IAP，管理 API 只在 VM 內部
 
+> 用 AI 助手（Claude、ChatGPT、Gemini、Copilot…）操作？請它先讀 [`AGENTS.md`](AGENTS.md)。
+
 ---
 
 ## 快速開始
@@ -152,6 +154,18 @@ Cloud Shell ──IAP──▶ SSH（防火牆只開 Google IAP 網段）
 | 已經在孵的蛋時間沒變 | 從孵蛋器拿出來再放回去 |
 | 部署時出現 billing 錯誤 | 專案沒綁帳單，到主控台「帳單」開通試用或綁卡 |
 | 有多個專案 | `gcloud config set project <專案ID>` 後再執行 |
+
+## 給 AI 助手
+
+- `AGENTS.md`：給 AI 看的精簡說明（任務對應指令、檔案用途、常見錯誤），多數 AI 程式工具會自動讀取
+- `CLAUDE.md`、`GEMINI.md`：只有一行 `@AGENTS.md`，讓 Claude Code、Gemini CLI 也讀同一份
+
+在網頁版 ChatGPT／Claude／Grok 對話時，可以直接貼這個連結請它先讀：
+`https://raw.githubusercontent.com/jimmyyiqianli/palworld-deploy/main/AGENTS.md`
+
+## 授權
+
+[MIT License](LICENSE)：可自由使用、修改、散布，請保留版權聲明；本工具不提供任何保證，GCP 費用由使用者自行負擔。
 
 ## 致謝
 
