@@ -96,6 +96,9 @@ VM 第一次開機要安裝 Docker、下載遊戲，**約 5~10 分鐘後**才連
 | `./palctl.sh import-save <檔案>` | 用備份還原世界 |
 | `./palctl.sh destroy` | 刪除 VM、固定 IP、防火牆等所有收費資源（會先備份，備份 bucket 可選擇保留） |
 
+會斷線或產生費用的動作（`deploy.sh`、`apply`、`restart`、`stop`）會先問 `y/N`；加 `--yes` 可略過（給自動化／AI 在你同意後使用）。
+`destroy`、`import-save` 無法復原，一定要本人在終端機輸入確認，不接受自動輸入。
+
 遊戲內管理員：聊天輸入 `/AdminPassword <管理員密碼>`。
 
 ---

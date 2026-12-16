@@ -5,7 +5,10 @@ source "$(dirname "$0")/lib/common.sh"
 
 usage() {
   cat <<'EOF'
-用法: ./palctl.sh <指令> [參數]
+用法: ./palctl.sh <指令> [參數] [--yes]
+
+會斷線或產生費用的指令會先詢問確認；--yes 代表使用者已同意。
+destroy、import-save 無法復原，一定要本人在終端機輸入。
 
 狀態
   status                 VM、伺服器、線上人數、效能
@@ -38,6 +41,8 @@ EOF
 api() { vm_ssh "sudo palapi $*"; }
 pretty() { python3 -m json.tool --no-ensure-ascii 2>/dev/null || cat; }
 
+parse_yes_flag "$@"
+set -- "${ARGS[@]+"${ARGS[@]}"}"
 cmd="${1:-}"; shift || true
 [ -z "$cmd" ] && { usage; exit 0; }
 [ "$cmd" = "help" ] || [ "$cmd" = "-h" ] && { usage; exit 0; }
@@ -114,11 +119,13 @@ for x in p: print("  {}  Lv{}  ping {}ms".format(x.get("name"), x.get("level"), 
 
   restart)
     require_running
+    confirm "存檔後重開遊戲伺服器，線上玩家會斷線約 1 分鐘，繼續？"
     c_info "存檔並重開遊戲伺服器"
     vm_ssh "sudo palapi POST /v1/api/save >/dev/null 2>&1; sleep 5; sudo docker restart -t 60 palworld >/dev/null"
     c_ok "已重開，約 1 分鐘後可連線" ;;
 
   apply)
+    confirm "套用新設定：設定有變時會存檔後重開伺服器，線上玩家會斷線約 1~2 分鐘，繼續？"
     c_info "推送 game.env / 開機腳本到 VM"
     [ -f "$SECRETS_FILE" ] || die "找不到 $SECRETS_FILE，請先跑 ./deploy.sh"
     push_metadata
@@ -134,6 +141,7 @@ for x in p: print("  {}  Lv{}  ping {}ms".format(x.get("name"), x.get("level"), 
     c_ok "VM 開機中，約 1~2 分鐘後可連線：$(vm_ip):8211" ;;
 
   stop)
+    confirm "存檔、備份後關機，所有玩家會斷線，繼續？"
     if [ "$(vm_status)" = "RUNNING" ]; then
       c_info "存檔並備份"
       vm_ssh "sudo palapi POST /v1/api/save >/dev/null 2>&1; sleep 5; sudo docker stop -t 60 palworld >/dev/null; sudo /usr/local/bin/palworld-backup" || true
@@ -160,6 +168,7 @@ for x in p: print("  {}  Lv{}  ping {}ms".format(x.get("name"), x.get("level"), 
 
   import-save)
     require_running
+    require_human_tty
     src="${1:-}"; [ -n "$src" ] || die "用法: ./palctl.sh import-save <備份.tar.gz 或 gs://路徑>"
     if [[ "$src" != gs://* ]]; then
       [ -f "$src" ] || die "找不到檔案 $src"
@@ -173,6 +182,7 @@ for x in p: print("  {}  Lv{}  ping {}ms".format(x.get("name"), x.get("level"), 
     vm_ssh "sudo palworld-restore '$src'" ;;
 
   destroy)
+    require_human_tty
     c_warn "即將刪除專案 $PROJECT 裡的：VM $VM_NAME（含硬碟上的世界存檔）、固定 IP、防火牆規則、VM service account"
     if [ "$(vm_status)" = "RUNNING" ]; then
       c_info "先存檔並備份到 gs://$BUCKET"

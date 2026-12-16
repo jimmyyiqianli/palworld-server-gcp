@@ -9,6 +9,17 @@ Bash tool that deploys a Palworld dedicated server on one Google Compute Engine 
 The human must do these themselves (an AI cannot): create/sign in to a Google account; turn on billing in the GCP console (free trial or a card — never ask the user to paste card details or passwords to you); open Cloud Shell (`>_` icon top-right of console.cloud.google.com); click "Authorize" if Cloud Shell asks; share the IP:port and server password with friends.
 Everything else is commands below.
 
+## Confirmation policy (mandatory)
+- **Ask the human and wait for an explicit yes before**: first `./deploy.sh` (creates billable resources — state the cost), re-running `deploy.sh`, `apply`, `restart`, `stop`. After they agree, run the command with `--yes`. Never add `--yes` on your own.
+- **Never run `destroy` or `import-save` yourself.** They are irreversible and refuse non-interactive input by design. Tell the human the exact command and let them type it in their own terminal.
+- Never pipe answers into prompts (`yes |`, `printf ... |`) or otherwise work around a confirmation.
+- Read-only commands (`status`, `settings`, `players`, `logs`, `backups`, `password` when the user asks) need no confirmation.
+
+## Choosing where to run (coding agents with a shell: Claude Code, Codex, Cursor…)
+Ask the human which they prefer before running anything:
+- **A. Their local gcloud** — you run commands directly (fastest). Check first: `bash --version`, `gcloud --version`, `gcloud auth list` (an active account), `openssl version`, `python3 --version`. If gcloud is missing or not logged in, the human installs it / runs `gcloud auth login` themselves. On Windows use WSL (gcloud's SSH on native Windows uses PuTTY and is not supported here). Before deploying, confirm the target with `gcloud config get-value project` and prefer a dedicated project, because local gcloud credentials can reach every project of that account.
+- **B. Cloud Shell** — the human pastes commands; you guide (see next section). Slower, but you never hold their cloud credentials.
+
 ## If you are a chat assistant without shell access
 Guide the user **one command at a time**: give a single command, ask them to paste the output, explain it in plain words, then give the next. Do not dump every step at once. Do not invent output; if unsure, ask for `./palctl.sh status`.
 
@@ -36,9 +47,9 @@ Outside Cloud Shell (own Linux/macOS) works only with bash, an authenticated `gc
 | Stop VM to save money / start | `./palctl.sh stop` / `./palctl.sh start` |
 | Passwords | `./palctl.sh password` |
 | Backups | `./palctl.sh backups`, `backup-now` |
-| Move world to another server/project | old: `export-save` → new: `./deploy.sh` then `import-save <file.tar.gz>` |
+| Move world to another server/project | old: `export-save` → new: `./deploy.sh` then human runs `import-save <file.tar.gz>` |
 | Logs | `./palctl.sh logs [N]` |
-| Delete everything to stop all charges | `./palctl.sh destroy` (asks for confirmation; backup bucket kept unless user chooses to delete it) |
+| Delete everything to stop all charges | `./palctl.sh destroy` — human runs it themselves (typed confirmation; backup bucket kept unless they choose to delete it) |
 
 ## Files
 - `config.env` — infra (bash syntax): PROJECT_ID (blank = current/only project), REGION, ZONE, VM_NAME, MACHINE_TYPE, DISK_SIZE_GB, BACKUP_RETENTION_DAYS, optional passwords, IMAGE.
@@ -56,7 +67,7 @@ Outside Cloud Shell (own Linux/macOS) works only with bash, an authenticated `gc
 5. Eggs already in an incubator keep their old timer; take them out and put them back.
 6. Never print, commit, or paste the admin password. Secrets live only in `~/.palworld/<project>.secrets.env` (Cloud Shell) and VM metadata. `.gitignore` excludes them.
 7. Do not open firewall ports beyond UDP 8211. SSH is IAP-only (35.235.240.0/20); REST API 8212 is bound to 127.0.0.1 on the VM. To call it, use `vm_ssh "sudo palapi GET /v1/api/<info|players|metrics|settings>"` (POST: `save`, `announce`, `shutdown`).
-8. `apply`, `restart`, `stop`, `import-save` restart the game server (~1–2 min) and disconnect players; warn the user first. They save before stopping.
+8. `apply`, `restart`, `stop`, `import-save` restart the game server (~1–2 min) and disconnect players; they save before stopping. See Confirmation policy.
 9. A brand-new VM needs ~5–10 min (Docker install + game download) before `status` shows "回應正常". Do not treat "尚未回應" as failure before that.
 10. Multiple GCP projects: run `gcloud config set project <ID>` or set `PROJECT_ID` in config.env.
 11. If typing long commands into a browser-based Cloud Shell via automation, keep each command short; very long pastes can freeze the terminal.

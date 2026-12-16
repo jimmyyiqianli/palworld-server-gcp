@@ -68,3 +68,24 @@ push_metadata() {
     --metadata-from-file "startup-script=$REPO_DIR/vm/startup.sh,palworld-env=$REPO_DIR/game.env,palworld-secrets=$SECRETS_FILE" \
     --metadata "palworld-bucket=$BUCKET,palworld-image=$IMAGE" >/dev/null
 }
+
+# 需要使用者同意的動作。--yes 只能在「人類已經同意」後由 AI/自動化使用
+confirm() {
+  [ "${ASSUME_YES:-0}" = 1 ] && return 0
+  [ -t 0 ] || die "這個動作需要使用者確認。請在互動式終端機執行；若是 AI 代理，先取得使用者同意後再加 --yes"
+  local a; read -r -p "$1 [y/N]: " a
+  [[ "$a" =~ ^[Yy]([Ee][Ss])?$ ]] || die "已取消"
+}
+
+# 不可逆的動作：一律要真人在終端機輸入，不接受 --yes 或管線輸入
+require_human_tty() {
+  [ -t 0 ] || die "這個動作無法復原，必須由使用者本人在終端機執行（不接受自動輸入）"
+}
+
+parse_yes_flag() {
+  ASSUME_YES=0; ARGS=()
+  local a
+  for a in "$@"; do
+    case "$a" in -y|--yes) ASSUME_YES=1 ;; *) ARGS+=("$a") ;; esac
+  done
+}

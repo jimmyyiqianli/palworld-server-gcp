@@ -5,10 +5,22 @@
 #   之後再跑：更新設定（等同 ./palctl.sh apply），存檔保留
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
+parse_yes_flag "$@"
 
 load_config
 resolve_project
 c_info "專案：$PROJECT　區域：$ZONE　VM：$VM_NAME ($MACHINE_TYPE)"
+
+if vm_exists; then
+  echo "VM 已存在：會更新設定；設定有變時遊戲伺服器會「存檔後重開」約 1~2 分鐘，線上玩家會斷線。"
+  confirm "繼續更新？"
+else
+  echo "即將在專案 $PROJECT 建立以下「會產生費用」的資源："
+  echo "  - VM $VM_NAME（$MACHINE_TYPE）：e2-standard-4 開機中約 US\$0.16/小時（24 小時約 US\$4/天）"
+  echo "  - ${DISK_SIZE_GB}GB 硬碟、固定 IP、備份 bucket：每月約 US\$5~8"
+  echo "  不玩時可 ./palctl.sh stop 關機省錢；不要了用 ./palctl.sh destroy 全部刪除"
+  confirm "確定建立？"
+fi
 
 # ---------- 0. 帳單檢查 ----------
 c_info "檢查帳單"
