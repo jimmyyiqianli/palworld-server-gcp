@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Palworld 專用伺服器一鍵部署（在 Google Cloud Shell 執行）
+#
+#   第一次：建立 VM、固定 IP、防火牆、備份 bucket，啟動伺服器
+#   之後再跑：更新設定（等同 ./palctl.sh apply），存檔保留
+set -euo pipefail
+source "$(dirname "$0")/lib/common.sh"
+
+load_config
+resolve_project
+c_info "專案：$PROJECT　區域：$ZONE　VM：$VM_NAME ($MACHINE_TYPE)"
+
+# ---------- 0. 帳單檢查 ----------
+c_info "檢查帳單"
+gcloud services enable cloudbilling.googleapis.com --quiet >/dev/null 2>&1 || true
+BILLING="$(gcloud billing projects describe "$PROJECT" --format='value(billingEnabled)' 2>/dev/null || echo unknown)"
+case "$BILLING" in
+  True|true) c_ok "專案已綁定帳單帳戶" ;;
+  False|false) die "這個專案沒有綁定帳單帳戶。請到主控台「帳單」開通免費試用或綁卡後再跑一次" ;;
+  *) c_warn "無法確認帳單狀態，繼續執行（若後面出現 billing 錯誤，請先綁定帳單）" ;;
+esac
+
+# ---------- 1. API ----------
+c_info "啟用需要的 API（第一次約 1 分鐘）"
+gcloud services enable compute.googleapis.com storage.googleapis.com iam.googleapis.com \
+  logging.googleapis.com iap.googleapis.com --quiet
+
+# ---------- 2. 網路 ----------
+if ! gcloud compute networks describe default >/dev/null 2>&1; then
+  c_info "建立 default 網路"
+  gcloud compute networks create default --subnet-mode=auto --quiet
+fi
+
+c_info "固定 IP"
+gcloud compute addresses describe palworld-ip --region "$REGION" >/dev/null 2>&1 || \
+  gcloud compute addresses create palworld-ip --region "$REGION" --quiet
+IP="$(vm_ip)"
+
+c_info "防火牆：UDP 8211 對外（遊戲）、SSH 只開給 Google IAP"
+gcloud compute firewall-rules describe palworld-game >/dev/null 2>&1 || \
+  gcloud compute firewall-rules create palworld-game --network default --direction INGRESS \
+    --allow udp:8211 --target-tags palworld --source-ranges 0.0.0.0/0 --quiet
+gcloud compute firewall-rules describe palworld-ssh-iap >/dev/null 2>&1 || \
+  gcloud compute firewall-rules create palworld-ssh-iap --network default --direction INGRESS \
+    --allow tcp:22 --target-tags palworld --source-ranges 35.235.240.0/20 --quiet
+
+# ---------- 3. 備份 bucket ----------
+c_info "備份 bucket：gs://$BUCKET（保留 ${BACKUP_RETENTION_DAYS} 天）"
+gcloud storage buckets describe "gs://$BUCKET" >/dev/null 2>&1 || \
+  gcloud storage buckets create "gs://$BUCKET" --location "$REGION" --uniform-bucket-level-access --quiet
+LIFECYCLE="$(mktemp)"
+printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":%d}}]}' "$BACKUP_RETENTION_DAYS" > "$LIFECYCLE"
+gcloud storage buckets update "gs://$BUCKET" --lifecycle-file="$LIFECYCLE" --quiet >/dev/null
+rm -f "$LIFECYCLE"
+
+# ---------- 4. VM 專用 service account（最小權限） ----------
+c_info "VM service account（只能寫備份 bucket 與日誌）"
+if ! gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then
+  gcloud iam service-accounts create "$SA_NAME" --display-name "Palworld VM" --quiet
+  sleep 15
+fi
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+  --member "serviceAccount:$SA" --role roles/storage.objectAdmin --quiet >/dev/null
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member "serviceAccount:$SA" --role roles/logging.logWriter --condition=None --quiet >/dev/null
+
+# ---------- 5. 密碼 ----------
+mkdir -p "$SECRETS_DIR"; chmod 700 "$SECRETS_DIR"
+if [ ! -f "$SECRETS_FILE" ] && [ -f "$HOME/palworld/secrets.env" ]; then
+  c_info "沿用舊版腳本產生的密碼（~/palworld/secrets.env）"
+  cp "$HOME/palworld/secrets.env" "$SECRETS_FILE"
+fi
+if [ ! -f "$SECRETS_FILE" ]; then
+  {
+    echo "SERVER_PASSWORD=${SERVER_PASSWORD:-$(openssl rand -hex 4)}"
+    echo "ADMIN_PASSWORD=${ADMIN_PASSWORD:-$(openssl rand -hex 12)}"
+  } > "$SECRETS_FILE"
+fi
+# config.env 有填密碼就以 config 為準
+[ -n "${SERVER_PASSWORD:-}" ] && sed -i "s|^SERVER_PASSWORD=.*|SERVER_PASSWORD=${SERVER_PASSWORD}|" "$SECRETS_FILE"
+[ -n "${ADMIN_PASSWORD:-}" ]  && sed -i "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=${ADMIN_PASSWORD}|" "$SECRETS_FILE"
+chmod 600 "$SECRETS_FILE"
+
+# ---------- 6. VM ----------
+if vm_exists; then
+  c_info "VM 已存在：更新設定"
+  push_metadata
+  if [ "$(vm_status)" = "RUNNING" ]; then
+    vm_ssh "sudo google_metadata_script_runner startup 2>&1 | grep -E 'container|設定|startup-script exit' || true"
+  else
+    c_warn "VM 目前沒有開機，新設定會在下次 ./palctl.sh start 時套用"
+  fi
+else
+  c_info "建立 VM（Ubuntu 24.04, ${DISK_SIZE_GB}GB）"
+  gcloud compute instances create "$VM_NAME" --zone "$ZONE" \
+    --machine-type "$MACHINE_TYPE" \
+    --image-family ubuntu-2404-lts-amd64 --image-project ubuntu-os-cloud \
+    --boot-disk-size "${DISK_SIZE_GB}GB" --boot-disk-type pd-balanced \
+    --address "$IP" --tags palworld \
+    --service-account "$SA" --scopes cloud-platform \
+    --metadata-from-file "startup-script=$REPO_DIR/vm/startup.sh,palworld-env=$REPO_DIR/game.env,palworld-secrets=$SECRETS_FILE" \
+    --metadata "palworld-bucket=$BUCKET,palworld-image=$IMAGE" --quiet
+  FIRST=1
+fi
+
+# shellcheck source=/dev/null
+source "$SECRETS_FILE"
+echo
+c_ok "部署完成"
+echo "  連線位址  : ${IP}:8211"
+echo "  伺服器密碼: ${SERVER_PASSWORD}"
+echo "  管理員密碼: ./palctl.sh password 查看"
+echo
+if [ "${FIRST:-0}" = 1 ]; then
+  echo "  第一次開機要安裝 Docker 並下載遊戲，約 5~10 分鐘後才連得上"
+  echo "  用 ./palctl.sh status 確認，看到「伺服器回應正常」就能進遊戲"
+else
+  echo "  約 1 分鐘後用 ./palctl.sh settings 確認新設定"
+fi

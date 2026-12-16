@@ -1,0 +1,5 @@
+# 密碼與存檔不要進版控
+*.secrets.env
+secrets.env
+*.tar.gz
+palworld-export/
