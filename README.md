@@ -1,4 +1,4 @@
-# palworld-deploy
+# palworld-server-gcp
 
 在 Google Cloud 上一鍵架設《幻獸帕魯 Palworld》專用伺服器。
 全程在瀏覽器的 **Cloud Shell** 完成，不用在自己電腦裝任何東西；換一個新的 GCP 帳號，也是 clone 下來再跑一次就好。
@@ -16,8 +16,8 @@
 One-command Palworld dedicated server on Google Cloud. In the GCP console, enable billing, open **Cloud Shell** (`>_` icon), then:
 
 ```bash
-git clone https://github.com/jimmyyiqianli/palworld-deploy.git
-cd palworld-deploy
+git clone https://github.com/jimmyyiqianli/palworld-server-gcp.git
+cd palworld-server-gcp
 ./deploy.sh          # prints IP:8211 and server password
 ./palctl.sh status   # wait 5–10 min on first boot until the server responds
 ```
@@ -29,7 +29,7 @@ Edit `game.env` (no quotes) then `./palctl.sh apply` to change game settings. `.
 
 ## 安全須知
 
-- **官方來源只有** <https://github.com/jimmyyiqianli/palworld-deploy>。這個工具會用你 GCP 帳號的權限執行，請只從這裡取得；別人轉傳的修改版（fork）可能被加料。
+- **官方來源只有** <https://github.com/jimmyyiqianli/palworld-server-gcp>。這個工具會用你 GCP 帳號的權限執行，請只從這裡取得；別人轉傳的修改版（fork）可能被加料。
 - 腳本都是純文字，執行前可以先看過（主要是 `deploy.sh`、`vm/startup.sh`）。
 - 想要固定在某個驗證過的版本：`git clone` 後執行 `git checkout <版本 tag 或 commit>`，不會自動跟著新修改走。
 - 伺服器 image 預設固定在特定版本（見 `config.env` 的 `IMAGE`）；遊戲本體仍會在開機時自動更新。
@@ -45,8 +45,8 @@ Edit `game.env` (no quotes) then `./palctl.sh apply` to change game settings. `.
 主控台右上角的 `>_` 圖示 → 開啟 Cloud Shell，執行：
 
 ```bash
-git clone https://github.com/jimmyyiqianli/palworld-deploy.git
-cd palworld-deploy
+git clone https://github.com/jimmyyiqianli/palworld-server-gcp.git
+cd palworld-server-gcp
 ./deploy.sh
 ```
 
@@ -116,7 +116,7 @@ VM 第一次開機要安裝 Docker、下載遊戲，**約 5~10 分鐘後**才連
 
 **原本的伺服器（Cloud Shell）**
 ```bash
-cd palworld-deploy
+cd palworld-server-gcp
 ./palctl.sh backup-now
 ./palctl.sh export-save
 cloudshell download ~/palworld-export/palworld_XXXXXXXX_XXXX.tar.gz   # 存到自己電腦
@@ -124,8 +124,8 @@ cloudshell download ~/palworld-export/palworld_XXXXXXXX_XXXX.tar.gz   # 存到�
 
 **新的伺服器（Cloud Shell）**
 ```bash
-git clone https://github.com/jimmyyiqianli/palworld-deploy.git
-cd palworld-deploy
+git clone https://github.com/jimmyyiqianli/palworld-server-gcp.git
+cd palworld-server-gcp
 ./deploy.sh
 # 等 ./palctl.sh status 顯示「回應正常」後
 # Cloud Shell 右上角「⋮」→「上傳」，選剛剛下載的 .tar.gz
@@ -187,7 +187,7 @@ Cloud Shell ──IAP──▶ SSH（防火牆只開 Google IAP 網段）
 - `CLAUDE.md`、`GEMINI.md`：只有一行 `@AGENTS.md`，讓 Claude Code、Gemini CLI 也讀同一份
 
 在網頁版 ChatGPT／Claude／Grok 對話時，可以直接貼這個連結請它先讀：
-`https://raw.githubusercontent.com/jimmyyiqianli/palworld-deploy/main/AGENTS.md`
+`https://raw.githubusercontent.com/jimmyyiqianli/palworld-server-gcp/main/AGENTS.md`
 
 ## 授權
 
