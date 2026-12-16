@@ -5,6 +5,24 @@ Instructions for AI agents (Claude, ChatGPT/Codex, Gemini, Copilot, Cursor, Grok
 ## What this is
 Bash tool that deploys a Palworld dedicated server on one Google Compute Engine VM, run from **Google Cloud Shell** (gcloud is preinstalled and already authenticated there). Server runs in Docker (`thijsvanloef/palworld-server-docker`).
 
+## Who does what
+The human must do these themselves (an AI cannot): create/sign in to a Google account; turn on billing in the GCP console (free trial or a card — never ask the user to paste card details or passwords to you); open Cloud Shell (`>_` icon top-right of console.cloud.google.com); click "Authorize" if Cloud Shell asks; share the IP:port and server password with friends.
+Everything else is commands below.
+
+## If you are a chat assistant without shell access
+Guide the user **one command at a time**: give a single command, ask them to paste the output, explain it in plain words, then give the next. Do not dump every step at once. Do not invent output; if unsure, ask for `./palctl.sh status`.
+
+## Quick start (Cloud Shell)
+```bash
+git clone https://github.com/jimmyyiqianli/palworld-deploy.git
+cd palworld-deploy
+./deploy.sh            # ~3 min; prints IP:8211 and server password
+./palctl.sh status     # repeat until 伺服器 shows 回應正常 (new VM: 5–10 min)
+```
+Players join in game: Join Multiplayer Game → enter `IP:8211` → server password (`./palctl.sh password` shows it again).
+
+Outside Cloud Shell (own Linux/macOS) works only with bash, an authenticated `gcloud`, `openssl`, `python3`; `export-save` download step uses Cloud Shell. On Windows, use Cloud Shell.
+
 ## Task → command (run from repo root in Cloud Shell)
 | User wants | Command |
 |---|---|
@@ -20,6 +38,7 @@ Bash tool that deploys a Palworld dedicated server on one Google Compute Engine 
 | Backups | `./palctl.sh backups`, `backup-now` |
 | Move world to another server/project | old: `export-save` → new: `./deploy.sh` then `import-save <file.tar.gz>` |
 | Logs | `./palctl.sh logs [N]` |
+| Delete everything to stop all charges | `./palctl.sh destroy` (asks for confirmation; backup bucket kept unless user chooses to delete it) |
 
 ## Files
 - `config.env` — infra (bash syntax): PROJECT_ID (blank = current/only project), REGION, ZONE, VM_NAME, MACHINE_TYPE, DISK_SIZE_GB, BACKUP_RETENTION_DAYS, optional passwords, IMAGE.
@@ -46,4 +65,7 @@ Bash tool that deploys a Palworld dedicated server on one Google Compute Engine 
 Script output and README are Traditional Chinese. Reply to the user in their language.
 
 ## Cost reference (asia-east1, e2-standard-4)
-VM ≈ US$0.16/h while running; 50 GB disk ≈ US$5/month; stopped VM pays only disk + static IP.
+VM ≈ US$0.16/h while running; 50 GB disk ≈ US$5/month; stopped VM pays only disk + static IP. Tell the user this before the first deploy. `destroy` removes all billable resources (bucket optional).
+
+## Glossary (for explaining to beginners)
+VM = the rented cloud computer running the server. Cloud Shell = free browser terminal inside Google Cloud. Static IP = fixed address friends connect to. Bucket = cloud storage holding hourly backups.

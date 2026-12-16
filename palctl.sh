@@ -29,6 +29,9 @@ VM（省額度用）
   backup-now             立即備份到 Cloud Storage
   export-save            下載最新備份到 Cloud Shell（再用「下載」存到電腦）
   import-save <檔案>     用備份檔還原存檔（本機 .tar.gz 或 gs:// 路徑）
+
+移除
+  destroy                刪除 VM、固定 IP、防火牆等所有收費資源（會先備份；備份 bucket 可選擇保留）
 EOF
 }
 
@@ -168,6 +171,32 @@ for x in p: print("  {}  Lv{}  ping {}ms".format(x.get("name"), x.get("level"), 
     read -r -p "確定要還原嗎？輸入 yes 繼續: " ans
     [ "$ans" = "yes" ] || die "已取消"
     vm_ssh "sudo palworld-restore '$src'" ;;
+
+  destroy)
+    c_warn "即將刪除專案 $PROJECT 裡的：VM $VM_NAME（含硬碟上的世界存檔）、固定 IP、防火牆規則、VM service account"
+    if [ "$(vm_status)" = "RUNNING" ]; then
+      c_info "先存檔並備份到 gs://$BUCKET"
+      vm_ssh "sudo palapi POST /v1/api/save >/dev/null 2>&1; sleep 5; sudo /usr/local/bin/palworld-backup" || c_warn "備份失敗，建議先取消並手動處理"
+    fi
+    echo "最新備份：$(gcloud storage ls "gs://$BUCKET/backups/" 2>/dev/null | sort | tail -n1 || echo 無)"
+    read -r -p "確定刪除？請輸入專案 ID（$PROJECT）繼續: " ans
+    [ "$ans" = "$PROJECT" ] || die "已取消"
+    gcloud compute instances delete "$VM_NAME" --zone "$ZONE" --quiet 2>/dev/null || true
+    gcloud compute addresses delete palworld-ip --region "$REGION" --quiet 2>/dev/null || true
+    for fw in palworld-game palworld-ssh-iap palworld-ssh; do
+      gcloud compute firewall-rules delete "$fw" --quiet 2>/dev/null || true
+    done
+    gcloud projects remove-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" \
+      --role roles/logging.logWriter --condition=None --quiet >/dev/null 2>&1 || true
+    gcloud iam service-accounts delete "$SA" --quiet 2>/dev/null || true
+    c_ok "VM、固定 IP、防火牆、service account 已刪除"
+    read -r -p "也要刪除備份 bucket gs://$BUCKET 嗎？（刪了就無法還原世界）輸入 delete-backups 刪除，直接 Enter 保留: " b
+    if [ "$b" = "delete-backups" ]; then
+      gcloud storage rm -r "gs://$BUCKET" --quiet && c_ok "備份 bucket 已刪除，這個工具建立的收費資源都已移除"
+    else
+      c_ok "備份已保留（每月只有幾元台幣的儲存費，${BACKUP_RETENTION_DAYS} 天後自動清除舊檔）"
+      echo "需要時可用 ./palctl.sh export-save 下載"
+    fi ;;
 
   *) usage; exit 1 ;;
 esac

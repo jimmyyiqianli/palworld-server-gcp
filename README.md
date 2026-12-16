@@ -10,6 +10,21 @@
 
 > 用 AI 助手（Claude、ChatGPT、Gemini、Copilot…）操作？請它先讀 [`AGENTS.md`](AGENTS.md)。
 
+<details>
+<summary>English quick start</summary>
+
+One-command Palworld dedicated server on Google Cloud. In the GCP console, enable billing, open **Cloud Shell** (`>_` icon), then:
+
+```bash
+git clone https://github.com/jimmyyiqianli/palworld-deploy.git
+cd palworld-deploy
+./deploy.sh          # prints IP:8211 and server password
+./palctl.sh status   # wait 5–10 min on first boot until the server responds
+```
+
+Edit `game.env` (no quotes) then `./palctl.sh apply` to change game settings. `./palctl.sh` lists all commands; `./palctl.sh destroy` removes all billable resources. Script output is in Traditional Chinese. AI assistants: read [`AGENTS.md`](AGENTS.md).
+</details>
+
 ---
 
 ## 快速開始
@@ -79,6 +94,7 @@ VM 第一次開機要安裝 Docker、下載遊戲，**約 5~10 分鐘後**才連
 | `./palctl.sh backup-now` | 立即備份 |
 | `./palctl.sh export-save` | 下載最新備份到 Cloud Shell |
 | `./palctl.sh import-save <檔案>` | 用備份還原世界 |
+| `./palctl.sh destroy` | 刪除 VM、固定 IP、防火牆等所有收費資源（會先備份，備份 bucket 可選擇保留） |
 
 遊戲內管理員：聊天輸入 `/AdminPassword <管理員密碼>`。
 
