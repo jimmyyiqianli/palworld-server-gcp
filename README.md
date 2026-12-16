@@ -72,7 +72,7 @@ VM 第一次開機要安裝 Docker、下載遊戲，**約 5~10 分鐘後**才連
 | `./palctl.sh save` | 立即存檔 |
 | `./palctl.sh restart` | 存檔後重開遊戲伺服器 |
 | `./palctl.sh apply` | 套用 `game.env` 的修改 |
-| `./palctl.sh start` / `stop` | VM 開機／存檔＋備份後關機（省額度） |
+| `./palctl.sh start` / `stop` | VM 開機／存檔＋備份後關機（省費用） |
 | `./palctl.sh backups` | 列出 Cloud Storage 上的備份 |
 | `./palctl.sh backup-now` | 立即備份 |
 | `./palctl.sh export-save` | 下載最新備份到 Cloud Shell |
@@ -82,11 +82,11 @@ VM 第一次開機要安裝 Docker、下載遊戲，**約 5~10 分鐘後**才連
 
 ---
 
-## 搬家：換到新的 GCP 帳號
+## 搬家：把世界移到另一台伺服器
 
-免費試用到期（或額度用完）前：
+適用於換 GCP 專案、換帳號、換區域或機型等情況。
 
-**舊帳號（Cloud Shell）**
+**原本的伺服器（Cloud Shell）**
 ```bash
 cd palworld-deploy
 ./palctl.sh backup-now
@@ -94,7 +94,7 @@ cd palworld-deploy
 cloudshell download ~/palworld-export/palworld_XXXXXXXX_XXXX.tar.gz   # 存到自己電腦
 ```
 
-**新帳號（Cloud Shell）**
+**新的伺服器（Cloud Shell）**
 ```bash
 git clone https://github.com/jimmyyiqianli/palworld-deploy.git
 cd palworld-deploy
@@ -104,7 +104,7 @@ cd palworld-deploy
 ./palctl.sh import-save ~/palworld_XXXXXXXX_XXXX.tar.gz
 ```
 
-新帳號的 IP 與伺服器密碼會不同，記得通知朋友。
+新伺服器的 IP 與伺服器密碼會不同，記得通知朋友。
 （想沿用舊密碼：在 `config.env` 填 `SERVER_PASSWORD`）
 
 > 只支援「專用伺服器 → 專用伺服器」的存檔搬移。單人／合作模式的世界搬到專用伺服器，角色資料需要另外轉換。
@@ -122,10 +122,8 @@ asia-east1、e2-standard-4、8 人以內實測（2026/12）：
 | 玩家流量 | 每天幾元 |
 | 24 小時開機 | 約 NT$130 / 天 |
 
-免費試用 US$300（約 NT$9,900）：**24 小時開機約可用 74 天**，比 90 天試用期早用完。
-想撐滿 90 天，每天用 `./palctl.sh stop` 關機幾個小時即可。
-
-試用期結束時若沒有升級為付費帳戶，資源會被停止，**不會自動扣款**；但伺服器會停掉，請提前搬家。
+沒人玩的時段用 `./palctl.sh stop` 關機，可以省下大部分 VM 費用（關機時只收硬碟與固定 IP）。
+實際費用請以 GCP 主控台「帳單」頁為準。
 
 ---
 
