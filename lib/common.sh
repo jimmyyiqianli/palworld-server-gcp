@@ -2,6 +2,8 @@
 # deploy.sh 與 palctl.sh 共用的函式
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# gcloud 只輸出錯誤，進度由腳本自己的訊息顯示（輸出精簡，AI 讀起來也省 token）
+export CLOUDSDK_CORE_VERBOSITY=error
 
 c_info() { printf '\033[36m>> %s\033[0m\n' "$*"; }
 c_ok()   { printf '\033[32m✔ %s\033[0m\n' "$*"; }
@@ -88,4 +90,9 @@ parse_yes_flag() {
   for a in "$@"; do
     case "$a" in -y|--yes) ASSUME_YES=1 ;; *) ARGS+=("$a") ;; esac
   done
+}
+
+# 列出 game.env 目前的設定（略過註解與空行）
+show_game_settings() {
+  grep -vE '^\s*(#|$)' "$REPO_DIR/game.env" | sed 's/^/    /'
 }

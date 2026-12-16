@@ -16,10 +16,14 @@ if vm_exists; then
   confirm "繼續更新？"
 else
   echo "即將在專案 $PROJECT 建立以下「會產生費用」的資源："
-  echo "  - VM $VM_NAME（$MACHINE_TYPE）：e2-standard-4 開機中約 US\$0.16/小時（24 小時約 US\$4/天）"
+  echo "  - VM $VM_NAME（$MACHINE_TYPE）：開機中約 US\$0.16/小時，24 小時約 US\$4/天（e2-standard-4 參考價）"
   echo "  - ${DISK_SIZE_GB}GB 硬碟、固定 IP、備份 bucket：每月約 US\$5~8"
   echo "  不玩時可 ./palctl.sh stop 關機省錢；不要了用 ./palctl.sh destroy 全部刪除"
-  confirm "確定建立？"
+  echo
+  echo "新世界會用以下 game.env 設定建立（要改請先 Ctrl+C，編輯 game.env 後再跑一次）："
+  show_game_settings
+  echo
+  confirm "設定與費用都確認了，開始建立？"
 fi
 
 # ---------- 0. 帳單檢查 ----------
@@ -35,31 +39,31 @@ esac
 # ---------- 1. API ----------
 c_info "啟用需要的 API（第一次約 1 分鐘）"
 gcloud services enable compute.googleapis.com storage.googleapis.com iam.googleapis.com \
-  logging.googleapis.com iap.googleapis.com --quiet
+  logging.googleapis.com iap.googleapis.com --quiet >/dev/null
 
 # ---------- 2. 網路 ----------
 if ! gcloud compute networks describe default >/dev/null 2>&1; then
   c_info "建立 default 網路"
-  gcloud compute networks create default --subnet-mode=auto --quiet
+  gcloud compute networks create default --subnet-mode=auto --quiet >/dev/null
 fi
 
 c_info "固定 IP"
 gcloud compute addresses describe palworld-ip --region "$REGION" >/dev/null 2>&1 || \
-  gcloud compute addresses create palworld-ip --region "$REGION" --quiet
+  gcloud compute addresses create palworld-ip --region "$REGION" --quiet >/dev/null
 IP="$(vm_ip)"
 
 c_info "防火牆：UDP 8211 對外（遊戲）、SSH 只開給 Google IAP"
 gcloud compute firewall-rules describe palworld-game >/dev/null 2>&1 || \
   gcloud compute firewall-rules create palworld-game --network default --direction INGRESS \
-    --allow udp:8211 --target-tags palworld --source-ranges 0.0.0.0/0 --quiet
+    --allow udp:8211 --target-tags palworld --source-ranges 0.0.0.0/0 --quiet >/dev/null
 gcloud compute firewall-rules describe palworld-ssh-iap >/dev/null 2>&1 || \
   gcloud compute firewall-rules create palworld-ssh-iap --network default --direction INGRESS \
-    --allow tcp:22 --target-tags palworld --source-ranges 35.235.240.0/20 --quiet
+    --allow tcp:22 --target-tags palworld --source-ranges 35.235.240.0/20 --quiet >/dev/null
 
 # ---------- 3. 備份 bucket ----------
 c_info "備份 bucket：gs://$BUCKET（保留 ${BACKUP_RETENTION_DAYS} 天）"
 gcloud storage buckets describe "gs://$BUCKET" >/dev/null 2>&1 || \
-  gcloud storage buckets create "gs://$BUCKET" --location "$REGION" --uniform-bucket-level-access --quiet
+  gcloud storage buckets create "gs://$BUCKET" --location "$REGION" --uniform-bucket-level-access --quiet >/dev/null
 LIFECYCLE="$(mktemp)"
 printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":%d}}]}' "$BACKUP_RETENTION_DAYS" > "$LIFECYCLE"
 gcloud storage buckets update "gs://$BUCKET" --lifecycle-file="$LIFECYCLE" --quiet >/dev/null
@@ -68,7 +72,7 @@ rm -f "$LIFECYCLE"
 # ---------- 4. VM 專用 service account（最小權限） ----------
 c_info "VM service account（只能寫備份 bucket 與日誌）"
 if ! gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then
-  gcloud iam service-accounts create "$SA_NAME" --display-name "Palworld VM" --quiet
+  gcloud iam service-accounts create "$SA_NAME" --display-name "Palworld VM" --quiet >/dev/null
   sleep 15
 fi
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
@@ -111,7 +115,7 @@ else
     --address "$IP" --tags palworld \
     --service-account "$SA" --scopes cloud-platform \
     --metadata-from-file "startup-script=$REPO_DIR/vm/startup.sh,palworld-env=$REPO_DIR/game.env,palworld-secrets=$SECRETS_FILE" \
-    --metadata "palworld-bucket=$BUCKET,palworld-image=$IMAGE" --quiet
+    --metadata "palworld-bucket=$BUCKET,palworld-image=$IMAGE" --quiet >/dev/null
   FIRST=1
 fi
 

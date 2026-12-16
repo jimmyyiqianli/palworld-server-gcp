@@ -23,6 +23,33 @@ Ask the human which they prefer before running anything:
 ## If you are a chat assistant without shell access
 Guide the user **one command at a time**: give a single command, ask them to paste the output, explain it in plain words, then give the next. Do not dump every step at once. Do not invent output; if unsure, ask for `./palctl.sh status`.
 
+## First-time deployment flow (follow this order)
+The world is created on the server's first start, so **settle game settings before the first `./deploy.sh`**. Changing them later works (`apply`) but restarts the server, and some things don't change retroactively (e.g. eggs already in incubators).
+1. Explain briefly what will be created and the cost (see Cost reference). Make sure the human has billing on and can open Cloud Shell (see Who does what).
+2. Ask where to run (A local gcloud / B Cloud Shell), then clone the repo.
+3. **Ask: "Do you want to change any game settings before the world is created?"** Show the table below (repo default vs vanilla) and ask about player count and server name at minimum. Edit `game.env` with their answers (no quotes), then show the changed lines back for confirmation.
+4. Only if they ask: infra in `config.env` (region/zone, machine type for >8 players, disk, fixed passwords).
+5. Get explicit approval, then `./deploy.sh --yes`. It prints the settings and cost again.
+6. Wait ~5 min, then `./palctl.sh status`; poll at most every 2 min (don't burn tokens polling).
+7. When status shows 回應正常, run `./palctl.sh settings` and confirm the values match `game.env`.
+8. Give the human `IP:8211` + server password to share; mention `stop` to save money and that `destroy` removes everything.
+
+### Game settings: this repo's defaults (source of truth: `game.env`)
+| Variable | Repo default | Vanilla | Meaning |
+|---|---|---|---|
+| SERVER_NAME | Wang Palu Server | – | name shown in game — usually change |
+| PLAYERS | 8 | 32 | max players (>8 → MACHINE_TYPE e2-standard-8) |
+| EXP_RATE | 5 | 1 | XP multiplier |
+| PAL_CAPTURE_RATE | 1 | 1 | capture rate |
+| PAL_EGG_DEFAULT_HATCHING_TIME | 0.001 | 72 | hours for a huge egg (0.001 ≈ 4 s) |
+| PAL_DAMAGE_RATE_ATTACK / _DEFENSE | 3 / 0.3 | 1 / 1 | pal damage dealt / taken |
+| PLAYER_DAMAGE_RATE_ATTACK / _DEFENSE | 4 / 0.3 | 1 / 1 | player damage dealt / taken |
+| DEATH_PENALTY | None | All | None, Item, ItemAndEquipment, All |
+| BASE_CAMP_WORKER_MAX_NUM | 50 | 15 | pals working per base (max 50) |
+| ENABLE_INVADER_ENEMY | true | true | raids on bases |
+| DROP_ITEM_MAX_NUM / DROP_ITEM_ALIVE_MAX_HOURS | 500 / 0.5 | 3000 / 1 | dropped-item cap / lifetime |
+Defaults are a fast, casual preset. For a vanilla experience, set the multipliers back to 1 (and DEATH_PENALTY=All, hatching 72, workers 15). Any other image env var can be added as a new line.
+
 ## Quick start (Cloud Shell)
 ```bash
 git clone https://github.com/jimmyyiqianli/palworld-deploy.git
