@@ -27,6 +27,13 @@ Edit `game.env` (no quotes) then `./palctl.sh apply` to change game settings. `.
 
 ---
 
+## 安全須知
+
+- **官方來源只有** <https://github.com/jimmyyiqianli/palworld-deploy>。這個工具會用你 GCP 帳號的權限執行，請只從這裡取得；別人轉傳的修改版（fork）可能被加料。
+- 腳本都是純文字，執行前可以先看過（主要是 `deploy.sh`、`vm/startup.sh`）。
+- 想要固定在某個驗證過的版本：`git clone` 後執行 `git checkout <版本 tag 或 commit>`，不會自動跟著新修改走。
+- 伺服器 image 預設固定在特定版本（見 `config.env` 的 `IMAGE`）；遊戲本體仍會在開機時自動更新。
+
 ## 快速開始
 
 ### 1. 準備 GCP 帳號
